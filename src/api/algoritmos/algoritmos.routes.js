@@ -14,9 +14,9 @@ router.get('/algoritmos', (req, res, next) => controller.listar(req, res, next))
 // Body: { algorithm: "quicksort", symbol?: "ECOPETROL" }
 router.post('/algoritmos/ejecutar', (req, res, next) => controller.ejecutar(req, res, next))
 
-// Carrera de los 12 algoritmos — respuesta ligera (solo tiempos, sin datos ordenados)
-// Body: { symbol?: "ECOPETROL" }
-router.post('/algoritmos/carrera', (req, res, next) => controller.carrera(req, res, next))
+// Carrera paralela de los 12 algoritmos — Worker Threads (solo tiempos, sin datos ordenados)
+// Query: ?symbol=ECOPETROL (opcional)
+router.get('/algoritmos/carrera', (req, res, next) => controller.carrera(req, res, next))
 
 // Benchmark: ejecutar los 12 y devolver resumen para diagrama de barras
 // DEBE ir antes de /:slug para evitar colisión con el param dinámico

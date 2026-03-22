@@ -87,15 +87,15 @@ export class AlgoritmosController {
   }
 
   /**
-   * POST /algoritmos/carrera
-   * Ejecuta los 12 algoritmos UNA sola vez contra el mismo snapshot de datos
-   * y devuelve únicamente los tiempos — sin los arrays ordenados.
-   * Optimizado para el frontend de visualización tipo "carrera".
-   * Body: { symbol?: "ECOPETROL" }
+   * GET /algoritmos/carrera?symbol=ECOPETROL
+   * Ejecuta los 12 algoritmos EN PARALELO usando Worker Threads
+   * (un hilo del SO por algoritmo) contra el mismo snapshot de datos.
+   * Devuelve únicamente los tiempos — sin los arrays ordenados.
+   * Query: ?symbol=ECOPETROL (opcional)
    */
   async carrera(req, res, next) {
     try {
-      const { symbol } = req.body
+      const { symbol } = req.query
 
       const result = await this._service.ejecutarCarrera(symbol)
 
@@ -104,6 +104,9 @@ export class AlgoritmosController {
         data:    result,
         meta: {
           n:         result.dataSize,
+          mode:      result.mode,
+          threads:   result.threads,
+          cpuCores:  result.cpuCores,
           timestamp: new Date().toISOString(),
         },
       })
