@@ -21,6 +21,7 @@
 - [Módulo: Datos](#módulo-datos)
   - [Datos crudos paginados](#6-get-apiv1datos)
   - [Top 15 por volumen](#7-get-apiv1datostop-volumen)
+  - [Top 15 por volumen — ordenados ASC](#8-get-apiv1datostop-volumenordenado)
 - [Formatos de respuesta](#formatos-de-respuesta)
 - [Códigos de error](#códigos-de-error)
 - [Algoritmos disponibles](#algoritmos-disponibles)
@@ -497,6 +498,72 @@ Sin parámetros.
 
 ---
 
+### 8. `GET /api/v1/datos/top-volumen/ordenado`
+
+Devuelve los **15 días con mayor volumen de negociación**, ordenados de forma
+**ascendente por fecha** usando el **algoritmo más rápido según el benchmark: PigeonholeSort**.
+
+**Flujo:**
+1. Se obtienen los 15 registros con mayor volumen desde la BD (sin ORDER BY de salida)
+2. PigeonholeSort los ordena *in-place* por fecha (clave = días desde epoch ≈ rango de 1825)
+3. Se devuelven los 15 registros en orden cronológico ascendente + métricas del algoritmo
+
+**Request**
+
+```
+GET /api/v1/datos/top-volumen/ordenado
+```
+
+Sin parámetros.
+
+**Response `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "symbol": "ECOPETROL",
+      "date":   "2022-06-15T05:00:00.000Z",
+      "volume": 39616002365
+    },
+    {
+      "symbol": "CSPXCO",
+      "date":   "2026-03-20T05:00:00.000Z",
+      "volume": 65120155720
+    }
+    // ... 13 registros más, en orden cronológico ASC
+  ],
+  "meta": {
+    "n":               15,
+    "algorithm":       "PigeonholeSort",
+    "executionTimeMs": 0.0123,
+    "complexity": {
+      "best":    "O(n + rango)",
+      "average": "O(n + rango)",
+      "worst":   "O(n + rango)",
+      "space":   "O(n + rango)"
+    },
+    "sortedBy":  "date ASC",
+    "timestamp": "2026-03-22T06:00:00.000Z"
+  }
+}
+```
+
+> PigeonholeSort es el algoritmo más rápido del benchmark (~46 ms sobre 63,893 registros).
+> Sobre 15 registros el tiempo de ejecución es fraccionario (≤ 0.1 ms).
+
+**Diferencia con `GET /top-volumen`**
+
+| Aspecto | `/top-volumen` | `/top-volumen/ordenado` |
+|---|---|---|
+| Orden de retorno | `volume DESC` (SQL) | `date ASC` (PigeonholeSort) |
+| Incluye tiempo de algoritmo | No | Sí (`executionTimeMs`) |
+| Incluye complejidad Big-O | No | Sí (`complexity`) |
+| Algoritmo usado | Ninguno (solo SQL) | PigeonholeSort |
+
+---
+
 ## Formatos de respuesta
 
 ### Respuesta exitosa
@@ -601,10 +668,16 @@ curl http://localhost:3000/api/v1/algoritmos/heapsort
 curl http://localhost:3000/api/v1/algoritmos/benchmark
 ```
 
-### Top 15 días con mayor volumen
+### Top 15 por volumen (orden SQL descendente)
 
 ```bash
 curl http://localhost:3000/api/v1/datos/top-volumen
+```
+
+### Top 15 por volumen ordenados ASC por fecha (PigeonholeSort)
+
+```bash
+curl http://localhost:3000/api/v1/datos/top-volumen/ordenado
 ```
 
 ### Datos crudos — página 2 (registros 101–200)

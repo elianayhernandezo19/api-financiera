@@ -4,11 +4,12 @@ import { DatosService } from './datos.service.js'
  * Controlador HTTP para el módulo de datos crudos.
  *
  * SRP: valida query params, delega al service, devuelve JSON.
+ * DIP: recibe el registry como dependencia — necesario para topVolumenOrdenado.
  */
 export class DatosController {
 
-  constructor() {
-    this._service = new DatosService()
+  constructor(registry) {
+    this._service = new DatosService(registry)
   }
 
   /**
@@ -48,6 +49,32 @@ export class DatosController {
         meta: {
           n:         data.length,
           timestamp: new Date().toISOString(),
+        },
+      })
+    } catch (err) {
+      next(err)
+    }
+  }
+
+  /**
+   * GET /datos/top-volumen/ordenado
+   * Los 15 días con mayor volumen, ordenados de forma ascendente por fecha
+   * usando el algoritmo más rápido según el benchmark (PigeonholeSort).
+   */
+  async topVolumenOrdenado(req, res, next) {
+    try {
+      const result = await this._service.topVolumenOrdenado()
+
+      res.json({
+        success: true,
+        data: result.sorted,
+        meta: {
+          n:               result.size,
+          algorithm:       result.algorithm,
+          executionTimeMs: result.executionTimeMs,
+          complexity:      result.complexity,
+          sortedBy:        'date ASC',
+          timestamp:       new Date().toISOString(),
         },
       })
     } catch (err) {
