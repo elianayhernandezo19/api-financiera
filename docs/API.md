@@ -18,6 +18,11 @@
   - [Ejecutar algoritmo (GET por slug)](#3-get-apiv1algoritmosslug)
   - [Benchmark comparativo](#4-get-apiv1algoritmosbenchmark)
   - [Carrera de algoritmos](#5-get-apiv1algoritmoscarrera)
+- [Módulo: Documentación](#módulo-documentación)
+  - [Listar documentación](#9-get-apiv1docs)
+  - [Obtener documentación de un algoritmo](#10-get-apiv1docsalgorithm)
+- [Módulo: Ejecución (Laboratorio)](#módulo-ejecución-laboratorio)
+  - [Ejecutar algoritmo (Laboratorio)](#11-post-apiv1sortexecute)
 - [Módulo: Datos](#módulo-datos)
   - [Datos crudos paginados](#6-get-apiv1datos)
   - [Top 15 por volumen](#7-get-apiv1datostop-volumen)
@@ -411,6 +416,186 @@ en el campo `error`.
 
 ---
 
+## Módulo: Documentación
+
+Sirve el contenido Markdown de los README.md que viven dentro de cada carpeta de
+algoritmo (`src/algorithms/<slug>/README.md`). Los archivos incluyen título, complejidad
+teórica, diagramas Mermaid y bloques de código con la implementación pura.
+
+### 9. `GET /api/v1/docs`
+
+Lista los algoritmos que tienen documentación disponible.
+
+**Request**
+
+```
+GET /api/v1/docs
+```
+
+Sin parámetros.
+
+**Response `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": [
+    { "slug": "timsort",       "nombre": "TimSort" },
+    { "slug": "quicksort",     "nombre": "QuickSort" },
+    { "slug": "heapsort",      "nombre": "HeapSort" }
+  ],
+  "meta": { "total": 12 }
+}
+```
+
+---
+
+### 10. `GET /api/v1/docs/:algorithm`
+
+Devuelve el contenido completo del README.md de un algoritmo en texto Markdown.
+El frontend puede renderizarlo directamente con una librería de Markdown (ngx-markdown,
+marked, etc.) incluyendo bloques `mermaid` y `javascript`.
+
+**Request**
+
+```
+GET /api/v1/docs/quicksort
+GET /api/v1/docs/binary-insertion-sort
+```
+
+> El parámetro `:algorithm` se normaliza: se pasa a minúsculas y se eliminan guiones.
+> Así `binary-insertion-sort` → `binaryinsertionsort`.
+
+**Parámetro de ruta**
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `:algorithm` | `string` | Slug del algoritmo (acepta guiones) |
+
+**Response `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": {
+    "algorithm": "quicksort",
+    "nombre":    "QuickSort",
+    "content":   "# QuickSort\n\n## Descripción\n\nQuickSort es un algoritmo **divide y vencerás**..."
+  },
+  "meta": {
+    "timestamp": "2026-03-22T03:00:00.000Z"
+  }
+}
+```
+
+> El campo `content` contiene el Markdown completo tal cual está en el README.md,
+> incluyendo bloques ` ```mermaid ` y ` ```javascript `.
+
+**Errores posibles**
+
+| Código | Cuándo ocurre |
+|---|---|
+| `404 Not Found` | El slug no existe en el registry |
+| `404 Not Found` | El archivo README.md no existe para ese algoritmo |
+
+---
+
+## Módulo: Ejecución (Laboratorio)
+
+Endpoint dedicado para la vista **"Explorador de Algoritmos"** del frontend Angular.
+Ejecuta un algoritmo sobre un set de datos y devuelve el **dataset completo** ya
+ordenado (a diferencia de la carrera que solo devuelve tiempos).
+
+### 11. `POST /api/v1/sort/execute`
+
+Ejecuta un algoritmo de ordenamiento sobre los datos financieros de un activo
+y devuelve el arreglo completo con todos los registros ordenados.
+
+**Request**
+
+```
+POST /api/v1/sort/execute
+Content-Type: application/json
+```
+
+**Body**
+
+| Campo | Tipo | Requerido | Descripción |
+|---|---|---|---|
+| `algorithm` | `string` | **Sí** | Nombre o slug del algoritmo (ej: `"quicksort"`, `"binary-insertion-sort"`) |
+| `symbol` | `string` | No | Símbolo del activo (ej: `"ECOPETROL"`). Si se omite, usa todo el dataset. |
+
+```json
+{
+  "algorithm": "quicksort",
+  "symbol": "ECOPETROL"
+}
+```
+
+**Response `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": {
+    "algorithm":       "QuickSort",
+    "executionTimeMs": 14.5,
+    "totalRecords":    1264,
+    "complexity": {
+      "best":    "O(n log n)",
+      "average": "O(n log n)",
+      "worst":   "O(n²)",
+      "space":   "O(log n)"
+    },
+    "data": [
+      {
+        "symbol": "ECOPETROL",
+        "date":   "2021-01-04T05:00:00.000Z",
+        "open":   2245,
+        "high":   2269,
+        "low":    2213,
+        "close":  2242,
+        "volume": 9035638250
+      }
+    ]
+  },
+  "meta": {
+    "n":         1264,
+    "timestamp": "2026-03-22T03:00:00.000Z"
+  }
+}
+```
+
+> El campo `data.data` contiene **todos** los registros ordenados por `date ASC → close ASC`.
+> La paginación se maneja en el frontend.
+
+**Normalización del campo `algorithm`**
+
+| Lo que envía el frontend | Se interpreta como |
+|---|---|
+| `"quicksort"` | `quicksort` |
+| `"QuickSort"` | `quicksort` |
+| `"quick-sort"` | `quicksort` |
+| `"binary-insertion-sort"` | `binaryinsertionsort` |
+
+**Diferencia con `POST /api/v1/algoritmos/ejecutar`**
+
+| Aspecto | `/algoritmos/ejecutar` | `/sort/execute` |
+|---|---|---|
+| Respuesta `data` | Incluye `size` | Incluye `totalRecords` |
+| Propósito | Módulo de algoritmos general | Vista "Explorador" del frontend |
+| Devuelve datos ordenados | Sí | Sí (array completo) |
+
+**Errores posibles**
+
+| Código | Cuándo ocurre |
+|---|---|
+| `400 Bad Request` | El campo `algorithm` falta o no es string |
+| `404 Not Found` | El slug no existe en el registry |
+| `404 Not Found` | El `symbol` no tiene registros en la BD |
+
+---
+
 ## Módulo: Datos
 
 ### 6. `GET /api/v1/datos`
@@ -684,6 +869,34 @@ curl http://localhost:3000/api/v1/datos/top-volumen/ordenado
 
 ```bash
 curl "http://localhost:3000/api/v1/datos?limit=100&offset=100"
+```
+
+### Listar documentación disponible
+
+```bash
+curl http://localhost:3000/api/v1/docs
+```
+
+### Obtener documentación de QuickSort
+
+```bash
+curl http://localhost:3000/api/v1/docs/quicksort
+```
+
+### Ejecutar algoritmo en el Laboratorio (con symbol)
+
+```bash
+curl -X POST http://localhost:3000/api/v1/sort/execute \
+  -H "Content-Type: application/json" \
+  -d '{"algorithm": "quicksort", "symbol": "ECOPETROL"}'
+```
+
+### Ejecutar algoritmo en el Laboratorio (todo el dataset)
+
+```bash
+curl -X POST http://localhost:3000/api/v1/sort/execute \
+  -H "Content-Type: application/json" \
+  -d '{"algorithm": "heapsort"}'
 ```
 
 ### Verificar que el servidor está activo

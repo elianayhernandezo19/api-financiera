@@ -8,6 +8,8 @@ import {
 // ── Importar rutas ────────────────────────────────────────────────────────────
 import { algoritmosRoutes } from './api/algoritmos/index.js'
 import { datosRoutes }      from './api/datos/index.js'
+import { docsRoutes }       from './api/docs/index.js'
+import { sortRoutes }       from './api/sort/index.js'
 
 /**
  * Fábrica de la aplicación Express.
@@ -45,6 +47,8 @@ export const createApp = () => {
       endpoints: {
         algoritmos: `${serverConfig.apiPrefix}/algoritmos`,
         datos:      `${serverConfig.apiPrefix}/datos`,
+        docs:       `${serverConfig.apiPrefix}/docs`,
+        sort:       `${serverConfig.apiPrefix}/sort/execute`,
       },
     })
   })
@@ -52,6 +56,8 @@ export const createApp = () => {
   // ── Registro de rutas con prefijo ────────────────────────────────────────
   app.use(serverConfig.apiPrefix, algoritmosRoutes)
   app.use(serverConfig.apiPrefix, datosRoutes)
+  app.use(serverConfig.apiPrefix, docsRoutes)
+  app.use(serverConfig.apiPrefix, sortRoutes)
 
   // ── Manejo de rutas no encontradas (404) ─────────────────────────────────
   app.use(notFoundHandler)
