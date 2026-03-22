@@ -17,7 +17,7 @@
   - [Ejecutar algoritmo (POST)](#2-post-apiv1algoritmosejecutar)
   - [Ejecutar algoritmo (GET por slug)](#3-get-apiv1algoritmosslug)
   - [Benchmark comparativo](#4-get-apiv1algoritmosbenchmark)
-  - [Carrera de algoritmos](#5-post-apiv1algoritmoscarrera)
+  - [Carrera de algoritmos](#5-get-apiv1algoritmoscarrera)
 - [Módulo: Datos](#módulo-datos)
   - [Datos crudos paginados](#6-get-apiv1datos)
   - [Top 15 por volumen](#7-get-apiv1datostop-volumen)
@@ -258,9 +258,12 @@ GET /api/v1/algoritmos/benchmark
 
 Sin parámetros.
 
-> ⚠️ **Este endpoint puede demorar varios minutos** dependiendo del hardware.
-> Los algoritmos O(n²) como SelectionSort, GnomeSort y BinaryInsertionSort
-> tardan mucho con 63,893 registros. Recomendado solo para la **Tabla 1** del informe.
+> ⚠️ **Tiempo estimado: entre 60s y ~10 min** según el hardware.
+> Cada algoritmo corre en su propio **Worker Thread** con un timeout de **60 s**.
+> Si un algoritmo supera ese límite (ej: SelectionSort, GnomeSort, BinaryInsertionSort
+> con el dataset completo), su hilo se mata automáticamente y el resultado aparece con
+> `executionTimeMs: 60000` y `error: "TIMEOUT (>60s)"`. Los demás continúan sin
+> interrupción. Recomendado para la **Tabla 1** del informe.
 
 **Response `200 OK`**
 
@@ -273,6 +276,7 @@ Sin parámetros.
       "nombre":          "TimSort",
       "executionTimeMs": 461.3105,
       "size":            63893,
+      "error":           null,
       "complexity": {
         "best":    "O(n)",
         "average": "O(n log n)",
@@ -285,14 +289,28 @@ Sin parámetros.
       "nombre":          "HeapSort",
       "executionTimeMs": 980.1234,
       "size":            63893,
+      "error":           null,
       "complexity": {
         "best":    "O(n log n)",
         "average": "O(n log n)",
         "worst":   "O(n log n)",
         "space":   "O(1)"
       }
+    },
+    {
+      "slug":            "selectionsort",
+      "nombre":          "SelectionSort",
+      "executionTimeMs": 60000,
+      "size":            63893,
+      "error":           "TIMEOUT (>60s)",
+      "complexity": {
+        "best":    "O(n²)",
+        "average": "O(n²)",
+        "worst":   "O(n²)",
+        "space":   "O(1)"
+      }
     }
-    // ... 10 resultados más, ordenados por executionTimeMs ASC
+    // ... 9 resultados más, ordenados por executionTimeMs ASC
   ],
   "meta": {
     "n":               63893,
@@ -302,35 +320,36 @@ Sin parámetros.
 }
 ```
 
+> Los algoritmos que superan el timeout de 60 s aparecen al final con
+> `executionTimeMs: 60000` y `error: "TIMEOUT (>60s)"`.
+
 ---
 
-### 5. `POST /api/v1/algoritmos/carrera`
+### 5. `GET /api/v1/algoritmos/carrera`
 
 Endpoint optimizado para el frontend de **visualización tipo "Carrera de Algoritmos"**.
 
 **Diseño clave:**
 - Va a la BD **una sola vez** y trae los datos crudos del activo (sin `ORDER BY`)
-- Cada algoritmo recibe una **copia independiente** del mismo arreglo desordenado
+- Lanza **12 Worker Threads en paralelo** — un hilo del SO por algoritmo
+- Cada hilo recibe una **copia independiente** del mismo arreglo desordenado
   → la carrera es justa: todos parten del mismo estado
+- Cada hilo tiene un **timeout de 60 s** — si no termina, se mata y se reporta como TIMEOUT
 - **NO devuelve los datos ordenados** → respuesta ligera, ideal para graficar en tiempo real
 - Los resultados vienen ordenados del más rápido al más lento (podio)
 
 **Request**
 
 ```
-POST /api/v1/algoritmos/carrera
-Content-Type: application/json
+GET /api/v1/algoritmos/carrera
+GET /api/v1/algoritmos/carrera?symbol=ECOPETROL
 ```
 
-**Body**
+**Query Parameters**
 
-| Campo | Tipo | Requerido | Descripción |
+| Parámetro | Tipo | Requerido | Descripción |
 |---|---|---|---|
-| `symbol` | `string` | No | Símbolo del activo (ej: `"ECOPETROL"`). Si se omite, usa todo el dataset. |
-
-```json
-{ "symbol": "ECOPETROL" }
-```
+| `symbol` | `string` | No | Símbolo del activo (ej: `ECOPETROL`). Si se omite, usa todo el dataset. |
 
 **Response `200 OK`**
 
@@ -338,25 +357,32 @@ Content-Type: application/json
 {
   "success": true,
   "data": {
-    "asset":    "ECOPETROL",
-    "dataSize": 1264,
+    "asset":        "ECOPETROL",
+    "dataSize":     1264,
+    "mode":         "parallel",
+    "threads":      12,
+    "cpuCores":     8,
+    "wallClockMs":  215.1234,
     "raceResults": [
-      { "algorithm": "PigeonholeSort",      "executionTimeMs": 0.7432,   "error": null },
-      { "algorithm": "BucketSort",           "executionTimeMs": 1.7011,   "error": null },
-      { "algorithm": "RadixSort",            "executionTimeMs": 2.0052,   "error": null },
-      { "algorithm": "QuickSort",            "executionTimeMs": 3.9387,   "error": null },
-      { "algorithm": "BinaryInsertionSort",  "executionTimeMs": 4.2903,   "error": null },
-      { "algorithm": "TimSort",              "executionTimeMs": 5.2728,   "error": null },
-      { "algorithm": "HeapSort",             "executionTimeMs": 5.5595,   "error": null },
-      { "algorithm": "CombSort",             "executionTimeMs": 6.7824,   "error": null },
-      { "algorithm": "TreeSort",             "executionTimeMs": 9.6576,   "error": null },
-      { "algorithm": "BitonicSort",          "executionTimeMs": 20.8968,  "error": null },
-      { "algorithm": "GnomeSort",            "executionTimeMs": 182.7366, "error": null },
-      { "algorithm": "SelectionSort",        "executionTimeMs": 211.5758, "error": null }
+      { "position": 1,  "algorithm": "PigeonholeSort",     "executionTimeMs": 0.7432,   "error": null },
+      { "position": 2,  "algorithm": "BucketSort",          "executionTimeMs": 1.7011,   "error": null },
+      { "position": 3,  "algorithm": "RadixSort",           "executionTimeMs": 2.0052,   "error": null },
+      { "position": 4,  "algorithm": "QuickSort",           "executionTimeMs": 3.9387,   "error": null },
+      { "position": 5,  "algorithm": "BinaryInsertionSort", "executionTimeMs": 4.2903,   "error": null },
+      { "position": 6,  "algorithm": "TimSort",             "executionTimeMs": 5.2728,   "error": null },
+      { "position": 7,  "algorithm": "HeapSort",            "executionTimeMs": 5.5595,   "error": null },
+      { "position": 8,  "algorithm": "CombSort",            "executionTimeMs": 6.7824,   "error": null },
+      { "position": 9,  "algorithm": "TreeSort",            "executionTimeMs": 9.6576,   "error": null },
+      { "position": 10, "algorithm": "BitonicSort",         "executionTimeMs": 20.8968,  "error": null },
+      { "position": 11, "algorithm": "GnomeSort",           "executionTimeMs": 182.7366, "error": null },
+      { "position": 12, "algorithm": "SelectionSort",       "executionTimeMs": 211.5758, "error": null }
     ]
   },
   "meta": {
     "n":         1264,
+    "mode":      "parallel",
+    "threads":   12,
+    "cpuCores":  8,
     "timestamp": "2026-03-22T05:16:30.682Z"
   }
 }
@@ -368,14 +394,19 @@ Content-Type: application/json
 
 | Aspecto | `/benchmark` | `/carrera` |
 |---|---|---|
-| Filtra por símbolo | No | Sí (opcional) |
+| Verbo HTTP | `GET` | `GET` |
+| Filtra por símbolo | No | Sí (`?symbol=`) |
+| Ejecución | Secuencial (1 worker a la vez) | Paralela (12 workers simultáneos) |
 | Devuelve datos ordenados | No | No |
 | Devuelve complejidad Big-O | Sí | No |
-| Tamaño de respuesta | Pequeño | Pequeño |
+| Devuelve `position` en carrera | No | Sí |
+| Devuelve `wallClockMs` | No | Sí |
+| Timeout por algoritmo | 60 s | 60 s |
 | Propósito | Informe / Tabla 1 | Frontend en tiempo real |
 
-**Resiliencia:** si un algoritmo falla internamente, los demás continúan y ese resultado
-aparece con `executionTimeMs: null` y el mensaje de error en el campo `error`.
+**Resiliencia:** si un algoritmo supera el timeout o falla, su worker se mata, los demás
+continúan y el resultado aparece con `executionTimeMs: 60000` (o `null`) y el mensaje
+en el campo `error`.
 
 ---
 
@@ -527,17 +558,13 @@ Sin parámetros.
 ### Carrera de los 12 algoritmos sobre ECOPETROL
 
 ```bash
-curl -X POST http://localhost:3000/api/v1/algoritmos/carrera \
-  -H "Content-Type: application/json" \
-  -d '{"symbol": "ECOPETROL"}'
+curl "http://localhost:3000/api/v1/algoritmos/carrera?symbol=ECOPETROL"
 ```
 
 ### Carrera sobre todo el dataset (sin filtro)
 
 ```bash
-curl -X POST http://localhost:3000/api/v1/algoritmos/carrera \
-  -H "Content-Type: application/json" \
-  -d '{}'
+curl http://localhost:3000/api/v1/algoritmos/carrera
 ```
 
 ### Listar los 12 algoritmos
