@@ -1,0 +1,20 @@
+{
+  "name": "api-financiera",
+  "version": "1.0.0",
+  "description": "API REST para análisis y comparación de 12 algoritmos de ordenamiento sobre datos financieros históricos — Fase 2, Análisis de Algoritmos, Universidad del Quindío",
+  "type": "module",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node --watch app.js"
+  },
+  "keywords": ["sorting-algorithms", "financial-data", "rest-api"],
+  "author": "Equipo UQ — Análisis de Algoritmos",
+  "license": "MIT",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pg": "^8.13.3"
+  }
+}
