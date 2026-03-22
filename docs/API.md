@@ -12,21 +12,12 @@
 
 - [Introducción](#introducción)
 - [Convenciones generales](#convenciones-generales)
-- [Módulo: Algoritmos](#módulo-algoritmos)
-  - [Listar algoritmos](#1-get-apiv1algoritmos)
-  - [Ejecutar algoritmo (POST)](#2-post-apiv1algoritmosejecutar)
-  - [Ejecutar algoritmo (GET por slug)](#3-get-apiv1algoritmosslug)
-  - [Benchmark comparativo](#4-get-apiv1algoritmosbenchmark)
-  - [Carrera de algoritmos](#5-get-apiv1algoritmoscarrera)
-- [Módulo: Documentación](#módulo-documentación)
-  - [Listar documentación](#9-get-apiv1docs)
-  - [Obtener documentación de un algoritmo](#10-get-apiv1docsalgorithm)
-- [Módulo: Ejecución (Laboratorio)](#módulo-ejecución-laboratorio)
-  - [Ejecutar algoritmo (Laboratorio)](#11-post-apiv1sortexecute)
-- [Módulo: Datos](#módulo-datos)
-  - [Datos crudos paginados](#6-get-apiv1datos)
-  - [Top 15 por volumen](#7-get-apiv1datostop-volumen)
-  - [Top 15 por volumen — ordenados ASC](#8-get-apiv1datostop-volumenordenado)
+- [Endpoints](#endpoints)
+  - [Carrera de algoritmos](#1-get-apiv1algoritmoscarrera)
+  - [Datos crudos paginados](#2-get-apiv1datos)
+  - [Top 15 por volumen — ordenados ASC](#3-get-apiv1datostop-volumenordenado)
+  - [Ejecutar algoritmo (Laboratorio)](#4-post-apiv1sortexecute)
+  - [Documentación de un algoritmo](#5-get-apiv1docsalgorithm)
 - [Formatos de respuesta](#formatos-de-respuesta)
 - [Códigos de error](#códigos-de-error)
 - [Algoritmos disponibles](#algoritmos-disponibles)
@@ -63,277 +54,11 @@ sobre datos históricos de activos financieros almacenados en PostgreSQL (`stock
 
 ---
 
-## Módulo: Algoritmos
+## Endpoints
 
-### 1. `GET /api/v1/algoritmos`
+### 1. `GET /api/v1/algoritmos/carrera`
 
-Lista los 12 algoritmos de ordenamiento disponibles con su complejidad Big-O.
-
-**Request**
-
-```
-GET /api/v1/algoritmos
-```
-
-Sin parámetros, sin cuerpo.
-
-**Response `200 OK`**
-
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "slug": "timsort",
-      "nombre": "TimSort",
-      "complexity": {
-        "best":    "O(n)",
-        "average": "O(n log n)",
-        "worst":   "O(n log n)",
-        "space":   "O(n)"
-      }
-    },
-    {
-      "slug": "quicksort",
-      "nombre": "QuickSort",
-      "complexity": {
-        "best":    "O(n log n)",
-        "average": "O(n log n)",
-        "worst":   "O(n²)",
-        "space":   "O(log n)"
-      }
-    }
-    // ... 10 algoritmos más
-  ],
-  "meta": {
-    "total": 12
-  }
-}
-```
-
----
-
-### 2. `POST /api/v1/algoritmos/ejecutar`
-
-Ejecuta un algoritmo sobre **todos** los registros de `stock_data` (o filtrado por símbolo).
-Devuelve los datos ordenados y el tiempo de ejecución.
-
-> **Ruta recomendada para el frontend** — permite enviar el nombre del algoritmo tal como
-> viene del selector (ej: `"selection-sort"`, `"selectionsort"`, `"QuickSort"` —
-> el backend normaliza a minúsculas y sin guiones).
-
-**Request**
-
-```
-POST /api/v1/algoritmos/ejecutar
-Content-Type: application/json
-```
-
-**Body**
-
-| Campo | Tipo | Requerido | Descripción |
-|---|---|---|---|
-| `algorithm` | `string` | **Sí** | Nombre o slug del algoritmo (ver tabla de slugs) |
-| `symbol` | `string` | No | Filtrar por símbolo de activo (ej: `"ECOPETROL"`, `"VOO"`) |
-
-```json
-{
-  "algorithm": "timsort",
-  "symbol": "ECOPETROL"
-}
-```
-
-**Response `200 OK`**
-
-```json
-{
-  "success": true,
-  "data": {
-    "algorithm":       "TimSort",
-    "size":            1264,
-    "executionTimeMs": 4.7677,
-    "complexity": {
-      "best":    "O(n)",
-      "average": "O(n log n)",
-      "worst":   "O(n log n)",
-      "space":   "O(n)"
-    },
-    "data": [
-      {
-        "symbol": "ECOPETROL",
-        "date":   "2021-01-04T05:00:00.000Z",
-        "open":   2245,
-        "high":   2269,
-        "low":    2213,
-        "close":  2242,
-        "volume": 9035638250
-      }
-      // ... 1263 registros más, ordenados date ASC → close ASC
-    ]
-  },
-  "meta": {
-    "n":         1264,
-    "timestamp": "2026-03-22T02:48:18.258Z"
-  }
-}
-```
-
-**Normalización del campo `algorithm`**
-
-El campo `algorithm` acepta varias formas:
-
-| Lo que envía el frontend | Se interpreta como |
-|---|---|
-| `"timsort"` | `timsort` |
-| `"TimSort"` | `timsort` |
-| `"tim-sort"` | `timsort` |
-| `"selection-sort"` | `selectionsort` |
-| `"binary-insertion-sort"` | `binaryinsertionsort` |
-
-**Errores posibles**
-
-| Código | Cuándo ocurre |
-|---|---|
-| `400 Bad Request` | El campo `algorithm` falta o no es string |
-| `404 Not Found` | El slug no existe en el registry |
-| `404 Not Found` | El `symbol` no tiene registros en la BD |
-
----
-
-### 3. `GET /api/v1/algoritmos/:slug`
-
-Alternativa GET para ejecutar un algoritmo por slug en la URL.
-Usa **todos** los registros (sin filtro por símbolo).
-
-**Request**
-
-```
-GET /api/v1/algoritmos/timsort
-GET /api/v1/algoritmos/quicksort
-GET /api/v1/algoritmos/selectionsort
-```
-
-**Parámetro de ruta**
-
-| Parámetro | Tipo | Descripción |
-|---|---|---|
-| `:slug` | `string` | Slug exacto del algoritmo (ver tabla de slugs) |
-
-**Response `200 OK`**
-
-```json
-{
-  "success": true,
-  "data": {
-    "algorithm":       "TimSort",
-    "size":            63893,
-    "executionTimeMs": 403.8399,
-    "complexity": {
-      "best":    "O(n)",
-      "average": "O(n log n)",
-      "worst":   "O(n log n)",
-      "space":   "O(n)"
-    },
-    "data": [ /* 63,893 registros ordenados */ ]
-  },
-  "meta": {
-    "n":         63893,
-    "timestamp": "2026-03-22T02:48:07.901Z"
-  }
-}
-```
-
-> ⚠️ **Nota:** Con el dataset completo (63,893 registros) la respuesta puede tardar
-> entre 5 ms (TimSort, ya casi ordenados) y varios segundos (SelectionSort, GnomeSort).
-> Para el frontend se recomienda indicar un spinner de carga.
-
----
-
-### 4. `GET /api/v1/algoritmos/benchmark`
-
-Ejecuta los **12 algoritmos** en secuencia sobre el mismo snapshot de datos crudos
-y devuelve un array comparativo ordenado de **más rápido a más lento**.
-
-> **Listo para diagrama de barras** — el eje X son los algoritmos, el eje Y es `executionTimeMs`.
-
-**Request**
-
-```
-GET /api/v1/algoritmos/benchmark
-```
-
-Sin parámetros.
-
-> ⚠️ **Tiempo estimado: entre 60s y ~10 min** según el hardware.
-> Cada algoritmo corre en su propio **Worker Thread** con un timeout de **60 s**.
-> Si un algoritmo supera ese límite (ej: SelectionSort, GnomeSort, BinaryInsertionSort
-> con el dataset completo), su hilo se mata automáticamente y el resultado aparece con
-> `executionTimeMs: 60000` y `error: "TIMEOUT (>60s)"`. Los demás continúan sin
-> interrupción. Recomendado para la **Tabla 1** del informe.
-
-**Response `200 OK`**
-
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "slug":            "timsort",
-      "nombre":          "TimSort",
-      "executionTimeMs": 461.3105,
-      "size":            63893,
-      "error":           null,
-      "complexity": {
-        "best":    "O(n)",
-        "average": "O(n log n)",
-        "worst":   "O(n log n)",
-        "space":   "O(n)"
-      }
-    },
-    {
-      "slug":            "heapsort",
-      "nombre":          "HeapSort",
-      "executionTimeMs": 980.1234,
-      "size":            63893,
-      "error":           null,
-      "complexity": {
-        "best":    "O(n log n)",
-        "average": "O(n log n)",
-        "worst":   "O(n log n)",
-        "space":   "O(1)"
-      }
-    },
-    {
-      "slug":            "selectionsort",
-      "nombre":          "SelectionSort",
-      "executionTimeMs": 60000,
-      "size":            63893,
-      "error":           "TIMEOUT (>60s)",
-      "complexity": {
-        "best":    "O(n²)",
-        "average": "O(n²)",
-        "worst":   "O(n²)",
-        "space":   "O(1)"
-      }
-    }
-    // ... 9 resultados más, ordenados por executionTimeMs ASC
-  ],
-  "meta": {
-    "n":               63893,
-    "algorithmsCount": 12,
-    "timestamp":       "2026-03-22T03:00:00.000Z"
-  }
-}
-```
-
-> Los algoritmos que superan el timeout de 60 s aparecen al final con
-> `executionTimeMs: 60000` y `error: "TIMEOUT (>60s)"`.
-
----
-
-### 5. `GET /api/v1/algoritmos/carrera`
-
-Endpoint optimizado para el frontend de **visualización tipo "Carrera de Algoritmos"**.
+Endpoint optimizado para la vista **"Carrera de Algoritmos"** del frontend.
 
 **Diseño clave:**
 - Va a la BD **una sola vez** y trae los datos crudos del activo (sin `ORDER BY`)
@@ -396,40 +121,71 @@ GET /api/v1/algoritmos/carrera?symbol=ECOPETROL
 
 > Los resultados vienen ordenados `executionTimeMs ASC` (podio: 1.º más rápido).
 
-**Diferencia con `GET /benchmark`**
-
-| Aspecto | `/benchmark` | `/carrera` |
-|---|---|---|
-| Verbo HTTP | `GET` | `GET` |
-| Filtra por símbolo | No | Sí (`?symbol=`) |
-| Ejecución | Secuencial (1 worker a la vez) | Paralela (12 workers simultáneos) |
-| Devuelve datos ordenados | No | No |
-| Devuelve complejidad Big-O | Sí | No |
-| Devuelve `position` en carrera | No | Sí |
-| Devuelve `wallClockMs` | No | Sí |
-| Timeout por algoritmo | 60 s | 60 s |
-| Propósito | Informe / Tabla 1 | Frontend en tiempo real |
-
 **Resiliencia:** si un algoritmo supera el timeout o falla, su worker se mata, los demás
 continúan y el resultado aparece con `executionTimeMs: 60000` (o `null`) y el mensaje
 en el campo `error`.
 
 ---
 
-## Módulo: Documentación
+### 2. `GET /api/v1/datos`
 
-Sirve el contenido Markdown de los README.md que viven dentro de cada carpeta de
-algoritmo (`src/algorithms/<slug>/README.md`). Los archivos incluyen título, complejidad
-teórica, diagramas Mermaid y bloques de código con la implementación pura.
-
-### 9. `GET /api/v1/docs`
-
-Lista los algoritmos que tienen documentación disponible.
+Devuelve registros crudos de `stock_data` **paginados** (sin ordenamiento aplicado).
 
 **Request**
 
 ```
-GET /api/v1/docs
+GET /api/v1/datos
+GET /api/v1/datos?limit=50&offset=0
+GET /api/v1/datos?limit=200&offset=500
+```
+
+**Query Parameters**
+
+| Parámetro | Tipo | Default | Máximo | Descripción |
+|---|---|---|---|---|
+| `limit` | `integer` | `100` | `1000` | Registros por página |
+| `offset` | `integer` | `0` | — | Desplazamiento |
+
+**Response `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "symbol": "EEM",
+      "date":   "2021-01-04T05:00:00.000Z",
+      "open":   52.62,
+      "high":   52.81,
+      "low":    51.83,
+      "close":  46.2713,
+      "volume": 48201300
+    }
+  ],
+  "meta": {
+    "total":     63893,
+    "count":     100,
+    "timestamp": "2026-03-22T03:00:00.000Z"
+  }
+}
+```
+
+---
+
+### 3. `GET /api/v1/datos/top-volumen/ordenado`
+
+Devuelve los **15 días con mayor volumen de negociación**, ordenados de forma
+**ascendente por fecha** usando **PigeonholeSort**.
+
+**Flujo:**
+1. Se obtienen los 15 registros con mayor volumen desde la BD (sin ORDER BY de salida)
+2. PigeonholeSort los ordena *in-place* por fecha (clave = días desde epoch ≈ rango de 1825)
+3. Se devuelven los 15 registros en orden cronológico ascendente + métricas del algoritmo
+
+**Request**
+
+```
+GET /api/v1/datos/top-volumen/ordenado
 ```
 
 Sin parámetros.
@@ -440,76 +196,40 @@ Sin parámetros.
 {
   "success": true,
   "data": [
-    { "slug": "timsort",       "nombre": "TimSort" },
-    { "slug": "quicksort",     "nombre": "QuickSort" },
-    { "slug": "heapsort",      "nombre": "HeapSort" }
+    {
+      "symbol": "ECOPETROL",
+      "date":   "2022-06-15T05:00:00.000Z",
+      "volume": 39616002365
+    },
+    {
+      "symbol": "CSPXCO",
+      "date":   "2026-03-20T05:00:00.000Z",
+      "volume": 65120155720
+    }
   ],
-  "meta": { "total": 12 }
-}
-```
-
----
-
-### 10. `GET /api/v1/docs/:algorithm`
-
-Devuelve el contenido completo del README.md de un algoritmo en texto Markdown.
-El frontend puede renderizarlo directamente con una librería de Markdown (ngx-markdown,
-marked, etc.) incluyendo bloques `mermaid` y `javascript`.
-
-**Request**
-
-```
-GET /api/v1/docs/quicksort
-GET /api/v1/docs/binary-insertion-sort
-```
-
-> El parámetro `:algorithm` se normaliza: se pasa a minúsculas y se eliminan guiones.
-> Así `binary-insertion-sort` → `binaryinsertionsort`.
-
-**Parámetro de ruta**
-
-| Parámetro | Tipo | Descripción |
-|---|---|---|
-| `:algorithm` | `string` | Slug del algoritmo (acepta guiones) |
-
-**Response `200 OK`**
-
-```json
-{
-  "success": true,
-  "data": {
-    "algorithm": "quicksort",
-    "nombre":    "QuickSort",
-    "content":   "# QuickSort\n\n## Descripción\n\nQuickSort es un algoritmo **divide y vencerás**..."
-  },
   "meta": {
-    "timestamp": "2026-03-22T03:00:00.000Z"
+    "n":               15,
+    "algorithm":       "PigeonholeSort",
+    "executionTimeMs": 0.0123,
+    "complexity": {
+      "best":    "O(n + rango)",
+      "average": "O(n + rango)",
+      "worst":   "O(n + rango)",
+      "space":   "O(n + rango)"
+    },
+    "sortedBy":  "date ASC",
+    "timestamp": "2026-03-22T06:00:00.000Z"
   }
 }
 ```
 
-> El campo `content` contiene el Markdown completo tal cual está en el README.md,
-> incluyendo bloques ` ```mermaid ` y ` ```javascript `.
-
-**Errores posibles**
-
-| Código | Cuándo ocurre |
-|---|---|
-| `404 Not Found` | El slug no existe en el registry |
-| `404 Not Found` | El archivo README.md no existe para ese algoritmo |
-
 ---
 
-## Módulo: Ejecución (Laboratorio)
+### 4. `POST /api/v1/sort/execute`
 
 Endpoint dedicado para la vista **"Explorador de Algoritmos"** del frontend Angular.
 Ejecuta un algoritmo sobre un set de datos y devuelve el **dataset completo** ya
-ordenado (a diferencia de la carrera que solo devuelve tiempos).
-
-### 11. `POST /api/v1/sort/execute`
-
-Ejecuta un algoritmo de ordenamiento sobre los datos financieros de un activo
-y devuelve el arreglo completo con todos los registros ordenados.
+ordenado (la paginación se maneja en el frontend).
 
 **Request**
 
@@ -567,7 +287,6 @@ Content-Type: application/json
 ```
 
 > El campo `data.data` contiene **todos** los registros ordenados por `date ASC → close ASC`.
-> La paginación se maneja en el frontend.
 
 **Normalización del campo `algorithm`**
 
@@ -577,14 +296,6 @@ Content-Type: application/json
 | `"QuickSort"` | `quicksort` |
 | `"quick-sort"` | `quicksort` |
 | `"binary-insertion-sort"` | `binaryinsertionsort` |
-
-**Diferencia con `POST /api/v1/algoritmos/ejecutar`**
-
-| Aspecto | `/algoritmos/ejecutar` | `/sort/execute` |
-|---|---|---|
-| Respuesta `data` | Incluye `size` | Incluye `totalRecords` |
-| Propósito | Módulo de algoritmos general | Vista "Explorador" del frontend |
-| Devuelve datos ordenados | Sí | Sí (array completo) |
 
 **Errores posibles**
 
@@ -596,156 +307,53 @@ Content-Type: application/json
 
 ---
 
-## Módulo: Datos
+### 5. `GET /api/v1/docs/:algorithm`
 
-### 6. `GET /api/v1/datos`
-
-Devuelve registros crudos de `stock_data` **paginados** (sin ordenamiento aplicado).
-
-**Request**
-
-```
-GET /api/v1/datos
-GET /api/v1/datos?limit=50&offset=0
-GET /api/v1/datos?limit=200&offset=500
-```
-
-**Query Parameters**
-
-| Parámetro | Tipo | Default | Máximo | Descripción |
-|---|---|---|---|---|
-| `limit` | `integer` | `100` | `1000` | Registros por página |
-| `offset` | `integer` | `0` | — | Desplazamiento |
-
-**Response `200 OK`**
-
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "symbol": "EEM",
-      "date":   "2021-01-04T05:00:00.000Z",
-      "open":   52.62,
-      "high":   52.81,
-      "low":    51.83,
-      "close":  46.2713,
-      "volume": 48201300
-    }
-    // ... hasta 100 registros por defecto
-  ],
-  "meta": {
-    "total":     63893,
-    "count":     100,
-    "timestamp": "2026-03-22T03:00:00.000Z"
-  }
-}
-```
-
----
-
-### 7. `GET /api/v1/datos/top-volumen`
-
-Devuelve los **15 días con mayor volumen de negociación** de todos los activos.
+Devuelve el contenido completo del README.md de un algoritmo en texto Markdown.
+El frontend puede renderizarlo directamente con una librería de Markdown (ngx-markdown,
+marked, etc.) incluyendo bloques `mermaid` y `javascript`.
 
 **Request**
 
 ```
-GET /api/v1/datos/top-volumen
+GET /api/v1/docs/quicksort
+GET /api/v1/docs/binary-insertion-sort
 ```
 
-Sin parámetros.
+> El parámetro `:algorithm` se normaliza: se pasa a minúsculas y se eliminan guiones.
+> Así `binary-insertion-sort` → `binaryinsertionsort`.
 
-**Response `200 OK`**
+**Parámetro de ruta**
 
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "symbol": "CSPXCO",
-      "date":   "2026-03-20T05:00:00.000Z",
-      "volume": 65120155720
-    },
-    {
-      "symbol": "ECOPETROL",
-      "date":   "2022-06-15T05:00:00.000Z",
-      "volume": 39616002365
-    }
-    // ... 13 registros más
-  ],
-  "meta": {
-    "n":         15,
-    "timestamp": "2026-03-22T03:00:00.000Z"
-  }
-}
-```
-
----
-
-### 8. `GET /api/v1/datos/top-volumen/ordenado`
-
-Devuelve los **15 días con mayor volumen de negociación**, ordenados de forma
-**ascendente por fecha** usando el **algoritmo más rápido según el benchmark: PigeonholeSort**.
-
-**Flujo:**
-1. Se obtienen los 15 registros con mayor volumen desde la BD (sin ORDER BY de salida)
-2. PigeonholeSort los ordena *in-place* por fecha (clave = días desde epoch ≈ rango de 1825)
-3. Se devuelven los 15 registros en orden cronológico ascendente + métricas del algoritmo
-
-**Request**
-
-```
-GET /api/v1/datos/top-volumen/ordenado
-```
-
-Sin parámetros.
-
-**Response `200 OK`**
-
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "symbol": "ECOPETROL",
-      "date":   "2022-06-15T05:00:00.000Z",
-      "volume": 39616002365
-    },
-    {
-      "symbol": "CSPXCO",
-      "date":   "2026-03-20T05:00:00.000Z",
-      "volume": 65120155720
-    }
-    // ... 13 registros más, en orden cronológico ASC
-  ],
-  "meta": {
-    "n":               15,
-    "algorithm":       "PigeonholeSort",
-    "executionTimeMs": 0.0123,
-    "complexity": {
-      "best":    "O(n + rango)",
-      "average": "O(n + rango)",
-      "worst":   "O(n + rango)",
-      "space":   "O(n + rango)"
-    },
-    "sortedBy":  "date ASC",
-    "timestamp": "2026-03-22T06:00:00.000Z"
-  }
-}
-```
-
-> PigeonholeSort es el algoritmo más rápido del benchmark (~46 ms sobre 63,893 registros).
-> Sobre 15 registros el tiempo de ejecución es fraccionario (≤ 0.1 ms).
-
-**Diferencia con `GET /top-volumen`**
-
-| Aspecto | `/top-volumen` | `/top-volumen/ordenado` |
+| Parámetro | Tipo | Descripción |
 |---|---|---|
-| Orden de retorno | `volume DESC` (SQL) | `date ASC` (PigeonholeSort) |
-| Incluye tiempo de algoritmo | No | Sí (`executionTimeMs`) |
-| Incluye complejidad Big-O | No | Sí (`complexity`) |
-| Algoritmo usado | Ninguno (solo SQL) | PigeonholeSort |
+| `:algorithm` | `string` | Slug del algoritmo (acepta guiones) |
+
+**Response `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": {
+    "algorithm": "quicksort",
+    "nombre":    "QuickSort",
+    "content":   "# QuickSort\n\n## Descripción\n\nQuickSort es un algoritmo **divide y vencerás**..."
+  },
+  "meta": {
+    "timestamp": "2026-03-22T03:00:00.000Z"
+  }
+}
+```
+
+> El campo `content` contiene el Markdown completo tal cual está en el README.md,
+> incluyendo bloques ` ```mermaid ` y ` ```javascript `.
+
+**Errores posibles**
+
+| Código | Cuándo ocurre |
+|---|---|
+| `404 Not Found` | El slug no existe en el registry |
+| `404 Not Found` | El archivo README.md no existe para ese algoritmo |
 
 ---
 
@@ -819,68 +427,16 @@ curl "http://localhost:3000/api/v1/algoritmos/carrera?symbol=ECOPETROL"
 curl http://localhost:3000/api/v1/algoritmos/carrera
 ```
 
-### Listar los 12 algoritmos
-
-```bash
-curl http://localhost:3000/api/v1/algoritmos
-```
-
-### Ejecutar TimSort sobre todos los datos
-
-```bash
-curl -X POST http://localhost:3000/api/v1/algoritmos/ejecutar \
-  -H "Content-Type: application/json" \
-  -d '{"algorithm": "timsort"}'
-```
-
-### Ejecutar QuickSort solo sobre ECOPETROL
-
-```bash
-curl -X POST http://localhost:3000/api/v1/algoritmos/ejecutar \
-  -H "Content-Type: application/json" \
-  -d '{"algorithm": "quicksort", "symbol": "ECOPETROL"}'
-```
-
-### Ejecutar HeapSort por URL (GET)
-
-```bash
-curl http://localhost:3000/api/v1/algoritmos/heapsort
-```
-
-### Benchmark comparativo de los 12 algoritmos
-
-```bash
-curl http://localhost:3000/api/v1/algoritmos/benchmark
-```
-
-### Top 15 por volumen (orden SQL descendente)
-
-```bash
-curl http://localhost:3000/api/v1/datos/top-volumen
-```
-
-### Top 15 por volumen ordenados ASC por fecha (PigeonholeSort)
-
-```bash
-curl http://localhost:3000/api/v1/datos/top-volumen/ordenado
-```
-
 ### Datos crudos — página 2 (registros 101–200)
 
 ```bash
 curl "http://localhost:3000/api/v1/datos?limit=100&offset=100"
 ```
 
-### Listar documentación disponible
+### Top 15 por volumen ordenados ASC por fecha (PigeonholeSort)
 
 ```bash
-curl http://localhost:3000/api/v1/docs
-```
-
-### Obtener documentación de QuickSort
-
-```bash
-curl http://localhost:3000/api/v1/docs/quicksort
+curl http://localhost:3000/api/v1/datos/top-volumen/ordenado
 ```
 
 ### Ejecutar algoritmo en el Laboratorio (con symbol)
@@ -897,6 +453,12 @@ curl -X POST http://localhost:3000/api/v1/sort/execute \
 curl -X POST http://localhost:3000/api/v1/sort/execute \
   -H "Content-Type: application/json" \
   -d '{"algorithm": "heapsort"}'
+```
+
+### Obtener documentación de QuickSort
+
+```bash
+curl http://localhost:3000/api/v1/docs/quicksort
 ```
 
 ### Verificar que el servidor está activo
