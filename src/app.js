@@ -6,9 +6,8 @@ import {
 } from './middleware/errorHandler.js'
 
 // ── Importar rutas ────────────────────────────────────────────────────────────
-// Cada módulo de dominio expone sus rutas desde su carpeta en src/api/
-// import algoritmoRoutes from './api/algoritmos/index.js'
-// import datosRoutes     from './api/datos/index.js'
+import { algoritmosRoutes } from './api/algoritmos/index.js'
+import { datosRoutes }      from './api/datos/index.js'
 
 /**
  * Fábrica de la aplicación Express.
@@ -51,8 +50,8 @@ export const createApp = () => {
   })
 
   // ── Registro de rutas con prefijo ────────────────────────────────────────
-  // app.use(serverConfig.apiPrefix, algoritmoRoutes)
-  // app.use(serverConfig.apiPrefix, datosRoutes)
+  app.use(serverConfig.apiPrefix, algoritmosRoutes)
+  app.use(serverConfig.apiPrefix, datosRoutes)
 
   // ── Manejo de rutas no encontradas (404) ─────────────────────────────────
   app.use(notFoundHandler)

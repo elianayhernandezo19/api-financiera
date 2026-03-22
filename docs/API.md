@@ -1,0 +1,538 @@
+# API Financiera — Documentación de Endpoints
+
+> **Proyecto:** Análisis de Algoritmos — Requerimiento 2  
+> **Universidad del Quindío (UQVirtual)**  
+> **Base URL:** `http://localhost:3000`  
+> **Prefijo API:** `/api/v1`  
+> **Versión:** 1.0.0
+
+---
+
+## Índice
+
+- [Introducción](#introducción)
+- [Convenciones generales](#convenciones-generales)
+- [Módulo: Algoritmos](#módulo-algoritmos)
+  - [Listar algoritmos](#1-get-apiv1algoritmos)
+  - [Ejecutar algoritmo (POST)](#2-post-apiv1algoritmosejecutar)
+  - [Ejecutar algoritmo (GET por slug)](#3-get-apiv1algoritmosslug)
+  - [Benchmark comparativo](#4-get-apiv1algoritmosbenchmark)
+- [Módulo: Datos](#módulo-datos)
+  - [Datos crudos paginados](#5-get-apiv1datos)
+  - [Top 15 por volumen](#6-get-apiv1datostop-volumen)
+- [Formatos de respuesta](#formatos-de-respuesta)
+- [Códigos de error](#códigos-de-error)
+- [Algoritmos disponibles](#algoritmos-disponibles)
+- [Ejemplos con curl](#ejemplos-con-curl)
+
+---
+
+## Introducción
+
+La **API Financiera** expone endpoints para ejecutar 12 algoritmos de ordenamiento
+sobre datos históricos de activos financieros almacenados en PostgreSQL (`stock_data`).
+
+**Flujo de ordenamiento:**
+1. Los datos se extraen de la BD **sin cláusula `ORDER BY`** (llegan desordenados)
+2. El algoritmo seleccionado los ordena completamente **en memoria** (Node.js)
+3. El tiempo se mide con `performance.now()` de alta precisión
+4. Se devuelven los datos ordenados + métricas de rendimiento
+
+**Criterio de ordenamiento:**
+- Primario: `date` (fecha de cotización) **ASC**
+- Desempate: `close` (precio de cierre) **ASC**
+
+---
+
+## Convenciones generales
+
+| Aspecto | Valor |
+|---|---|
+| Formato de datos | `application/json` |
+| Codificación | `UTF-8` |
+| Fechas | ISO 8601 — `2021-01-04T05:00:00.000Z` |
+| Números | `float` (PostgreSQL `NUMERIC` convertido a JS `Number`) |
+| Tiempo de ejecución | Milisegundos con 4 decimales (ej: `461.3105`) |
+
+---
+
+## Módulo: Algoritmos
+
+### 1. `GET /api/v1/algoritmos`
+
+Lista los 12 algoritmos de ordenamiento disponibles con su complejidad Big-O.
+
+**Request**
+
+```
+GET /api/v1/algoritmos
+```
+
+Sin parámetros, sin cuerpo.
+
+**Response `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "slug": "timsort",
+      "nombre": "TimSort",
+      "complexity": {
+        "best":    "O(n)",
+        "average": "O(n log n)",
+        "worst":   "O(n log n)",
+        "space":   "O(n)"
+      }
+    },
+    {
+      "slug": "quicksort",
+      "nombre": "QuickSort",
+      "complexity": {
+        "best":    "O(n log n)",
+        "average": "O(n log n)",
+        "worst":   "O(n²)",
+        "space":   "O(log n)"
+      }
+    }
+    // ... 10 algoritmos más
+  ],
+  "meta": {
+    "total": 12
+  }
+}
+```
+
+---
+
+### 2. `POST /api/v1/algoritmos/ejecutar`
+
+Ejecuta un algoritmo sobre **todos** los registros de `stock_data` (o filtrado por símbolo).
+Devuelve los datos ordenados y el tiempo de ejecución.
+
+> **Ruta recomendada para el frontend** — permite enviar el nombre del algoritmo tal como
+> viene del selector (ej: `"selection-sort"`, `"selectionsort"`, `"QuickSort"` —
+> el backend normaliza a minúsculas y sin guiones).
+
+**Request**
+
+```
+POST /api/v1/algoritmos/ejecutar
+Content-Type: application/json
+```
+
+**Body**
+
+| Campo | Tipo | Requerido | Descripción |
+|---|---|---|---|
+| `algorithm` | `string` | **Sí** | Nombre o slug del algoritmo (ver tabla de slugs) |
+| `symbol` | `string` | No | Filtrar por símbolo de activo (ej: `"ECOPETROL"`, `"VOO"`) |
+
+```json
+{
+  "algorithm": "timsort",
+  "symbol": "ECOPETROL"
+}
+```
+
+**Response `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": {
+    "algorithm":       "TimSort",
+    "size":            1264,
+    "executionTimeMs": 4.7677,
+    "complexity": {
+      "best":    "O(n)",
+      "average": "O(n log n)",
+      "worst":   "O(n log n)",
+      "space":   "O(n)"
+    },
+    "data": [
+      {
+        "symbol": "ECOPETROL",
+        "date":   "2021-01-04T05:00:00.000Z",
+        "open":   2245,
+        "high":   2269,
+        "low":    2213,
+        "close":  2242,
+        "volume": 9035638250
+      }
+      // ... 1263 registros más, ordenados date ASC → close ASC
+    ]
+  },
+  "meta": {
+    "n":         1264,
+    "timestamp": "2026-03-22T02:48:18.258Z"
+  }
+}
+```
+
+**Normalización del campo `algorithm`**
+
+El campo `algorithm` acepta varias formas:
+
+| Lo que envía el frontend | Se interpreta como |
+|---|---|
+| `"timsort"` | `timsort` |
+| `"TimSort"` | `timsort` |
+| `"tim-sort"` | `timsort` |
+| `"selection-sort"` | `selectionsort` |
+| `"binary-insertion-sort"` | `binaryinsertionsort` |
+
+**Errores posibles**
+
+| Código | Cuándo ocurre |
+|---|---|
+| `400 Bad Request` | El campo `algorithm` falta o no es string |
+| `404 Not Found` | El slug no existe en el registry |
+| `404 Not Found` | El `symbol` no tiene registros en la BD |
+
+---
+
+### 3. `GET /api/v1/algoritmos/:slug`
+
+Alternativa GET para ejecutar un algoritmo por slug en la URL.
+Usa **todos** los registros (sin filtro por símbolo).
+
+**Request**
+
+```
+GET /api/v1/algoritmos/timsort
+GET /api/v1/algoritmos/quicksort
+GET /api/v1/algoritmos/selectionsort
+```
+
+**Parámetro de ruta**
+
+| Parámetro | Tipo | Descripción |
+|---|---|---|
+| `:slug` | `string` | Slug exacto del algoritmo (ver tabla de slugs) |
+
+**Response `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": {
+    "algorithm":       "TimSort",
+    "size":            63893,
+    "executionTimeMs": 403.8399,
+    "complexity": {
+      "best":    "O(n)",
+      "average": "O(n log n)",
+      "worst":   "O(n log n)",
+      "space":   "O(n)"
+    },
+    "data": [ /* 63,893 registros ordenados */ ]
+  },
+  "meta": {
+    "n":         63893,
+    "timestamp": "2026-03-22T02:48:07.901Z"
+  }
+}
+```
+
+> ⚠️ **Nota:** Con el dataset completo (63,893 registros) la respuesta puede tardar
+> entre 5 ms (TimSort, ya casi ordenados) y varios segundos (SelectionSort, GnomeSort).
+> Para el frontend se recomienda indicar un spinner de carga.
+
+---
+
+### 4. `GET /api/v1/algoritmos/benchmark`
+
+Ejecuta los **12 algoritmos** en secuencia sobre el mismo snapshot de datos crudos
+y devuelve un array comparativo ordenado de **más rápido a más lento**.
+
+> **Listo para diagrama de barras** — el eje X son los algoritmos, el eje Y es `executionTimeMs`.
+
+**Request**
+
+```
+GET /api/v1/algoritmos/benchmark
+```
+
+Sin parámetros.
+
+> ⚠️ **Este endpoint puede demorar varios minutos** dependiendo del hardware.
+> Los algoritmos O(n²) como SelectionSort, GnomeSort y BinaryInsertionSort
+> tardan mucho con 63,893 registros. Recomendado solo para la **Tabla 1** del informe.
+
+**Response `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "slug":            "timsort",
+      "nombre":          "TimSort",
+      "executionTimeMs": 461.3105,
+      "size":            63893,
+      "complexity": {
+        "best":    "O(n)",
+        "average": "O(n log n)",
+        "worst":   "O(n log n)",
+        "space":   "O(n)"
+      }
+    },
+    {
+      "slug":            "heapsort",
+      "nombre":          "HeapSort",
+      "executionTimeMs": 980.1234,
+      "size":            63893,
+      "complexity": {
+        "best":    "O(n log n)",
+        "average": "O(n log n)",
+        "worst":   "O(n log n)",
+        "space":   "O(1)"
+      }
+    }
+    // ... 10 resultados más, ordenados por executionTimeMs ASC
+  ],
+  "meta": {
+    "n":               63893,
+    "algorithmsCount": 12,
+    "timestamp":       "2026-03-22T03:00:00.000Z"
+  }
+}
+```
+
+---
+
+## Módulo: Datos
+
+### 5. `GET /api/v1/datos`
+
+Devuelve registros crudos de `stock_data` **paginados** (sin ordenamiento aplicado).
+
+**Request**
+
+```
+GET /api/v1/datos
+GET /api/v1/datos?limit=50&offset=0
+GET /api/v1/datos?limit=200&offset=500
+```
+
+**Query Parameters**
+
+| Parámetro | Tipo | Default | Máximo | Descripción |
+|---|---|---|---|---|
+| `limit` | `integer` | `100` | `1000` | Registros por página |
+| `offset` | `integer` | `0` | — | Desplazamiento |
+
+**Response `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "symbol": "EEM",
+      "date":   "2021-01-04T05:00:00.000Z",
+      "open":   52.62,
+      "high":   52.81,
+      "low":    51.83,
+      "close":  46.2713,
+      "volume": 48201300
+    }
+    // ... hasta 100 registros por defecto
+  ],
+  "meta": {
+    "total":     63893,
+    "count":     100,
+    "timestamp": "2026-03-22T03:00:00.000Z"
+  }
+}
+```
+
+---
+
+### 6. `GET /api/v1/datos/top-volumen`
+
+Devuelve los **15 días con mayor volumen de negociación** de todos los activos.
+
+**Request**
+
+```
+GET /api/v1/datos/top-volumen
+```
+
+Sin parámetros.
+
+**Response `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "symbol": "CSPXCO",
+      "date":   "2026-03-20T05:00:00.000Z",
+      "volume": 65120155720
+    },
+    {
+      "symbol": "ECOPETROL",
+      "date":   "2022-06-15T05:00:00.000Z",
+      "volume": 39616002365
+    }
+    // ... 13 registros más
+  ],
+  "meta": {
+    "n":         15,
+    "timestamp": "2026-03-22T03:00:00.000Z"
+  }
+}
+```
+
+---
+
+## Formatos de respuesta
+
+### Respuesta exitosa
+
+```json
+{
+  "success": true,
+  "data":    { ... },
+  "meta":    { "n": 1250, "timestamp": "..." }
+}
+```
+
+### Respuesta de error
+
+```json
+{
+  "success":    false,
+  "statusCode": 404,
+  "message":    "Algoritmo 'mialgoritmoXYZ' no encontrado"
+}
+```
+
+> En entorno `NODE_ENV=development` se incluye además el campo `stack` con el stack trace.
+
+---
+
+## Códigos de error
+
+| Código HTTP | Descripción |
+|---|---|
+| `400 Bad Request` | Cuerpo de la solicitud inválido o campo requerido faltante |
+| `404 Not Found` | Algoritmo no existe en el registry o símbolo sin registros |
+| `404 Not Found` | Ruta de la API no existe |
+| `500 Internal Server Error` | Error no controlado (BD caída, fallo de red, etc.) |
+
+---
+
+## Algoritmos disponibles
+
+| # | Slug | Nombre | Mejor caso | Caso promedio | Peor caso | Espacio |
+|---|---|---|---|---|---|---|
+| 1 | `timsort` | TimSort | O(n) | O(n log n) | O(n log n) | O(n) |
+| 2 | `combsort` | CombSort | O(n log n) | O(n² / 2^p) | O(n²) | O(1) |
+| 3 | `selectionsort` | SelectionSort | O(n²) | O(n²) | O(n²) | O(1) |
+| 4 | `treesort` | TreeSort | O(n log n) | O(n log n) | O(n²) | O(n) |
+| 5 | `pigeonholesort` | PigeonholeSort | O(n + rango) | O(n + rango) | O(n + rango) | O(n + rango) |
+| 6 | `bucketsort` | BucketSort | O(n + k) | O(n + n²/k) | O(n²) | O(n + k) |
+| 7 | `quicksort` | QuickSort | O(n log n) | O(n log n) | O(n²) | O(log n) |
+| 8 | `heapsort` | HeapSort | O(n log n) | O(n log n) | O(n log n) | O(1) |
+| 9 | `bitonicsort` | BitonicSort | O(n log² n) | O(n log² n) | O(n log² n) | O(1) |
+| 10 | `gnomesort` | GnomeSort | O(n) | O(n²) | O(n²) | O(1) |
+| 11 | `binaryinsertionsort` | BinaryInsertionSort | O(n log n) | O(n²) | O(n²) | O(1) |
+| 12 | `radixsort` | RadixSort | O(n · d) | O(n · d) | O(n · d) | O(n + k) |
+
+---
+
+## Ejemplos con curl
+
+### Listar los 12 algoritmos
+
+```bash
+curl http://localhost:3000/api/v1/algoritmos
+```
+
+### Ejecutar TimSort sobre todos los datos
+
+```bash
+curl -X POST http://localhost:3000/api/v1/algoritmos/ejecutar \
+  -H "Content-Type: application/json" \
+  -d '{"algorithm": "timsort"}'
+```
+
+### Ejecutar QuickSort solo sobre ECOPETROL
+
+```bash
+curl -X POST http://localhost:3000/api/v1/algoritmos/ejecutar \
+  -H "Content-Type: application/json" \
+  -d '{"algorithm": "quicksort", "symbol": "ECOPETROL"}'
+```
+
+### Ejecutar HeapSort por URL (GET)
+
+```bash
+curl http://localhost:3000/api/v1/algoritmos/heapsort
+```
+
+### Benchmark comparativo de los 12 algoritmos
+
+```bash
+curl http://localhost:3000/api/v1/algoritmos/benchmark
+```
+
+### Top 15 días con mayor volumen
+
+```bash
+curl http://localhost:3000/api/v1/datos/top-volumen
+```
+
+### Datos crudos — página 2 (registros 101–200)
+
+```bash
+curl "http://localhost:3000/api/v1/datos?limit=100&offset=100"
+```
+
+### Verificar que el servidor está activo
+
+```bash
+curl http://localhost:3000/
+```
+
+---
+
+## Dataset actual
+
+| Métrica | Valor |
+|---|---|
+| Total de registros en `stock_data` | 63,893 |
+| Período | 2021-01-04 → 2026-03-20 |
+| Base de datos | PostgreSQL (`bolsa_db`) |
+| Ordenamiento criterio | `date ASC` → `close ASC` |
+
+---
+
+## Levantar el servidor
+
+```bash
+# Desarrollo (con recarga automática al guardar)
+npm run dev
+
+# Producción
+npm start
+```
+
+Variables de entorno requeridas en `.env`:
+
+```
+PORT=3000
+NODE_ENV=development
+API_PREFIX=/api/v1
+
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=your_password
+DB_NAME=bolsa_db
+```
