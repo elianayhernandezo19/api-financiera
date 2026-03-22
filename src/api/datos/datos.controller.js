@@ -36,27 +36,6 @@ export class DatosController {
   }
 
   /**
-   * GET /datos/top-volumen
-   * Los 15 días con mayor volumen de negociación.
-   */
-  async topVolumen(req, res, next) {
-    try {
-      const data = await this._service.topVolumen()
-
-      res.json({
-        success: true,
-        data,
-        meta: {
-          n:         data.length,
-          timestamp: new Date().toISOString(),
-        },
-      })
-    } catch (err) {
-      next(err)
-    }
-  }
-
-  /**
    * GET /datos/top-volumen/ordenado
    * Los 15 días con mayor volumen, ordenados de forma ascendente por fecha
    * usando el algoritmo más rápido según el benchmark (PigeonholeSort).

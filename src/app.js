@@ -45,10 +45,11 @@ export const createApp = () => {
       message:  'API de Análisis de Algoritmos — Datos Financieros',
       version:  '1.0.0',
       endpoints: {
-        algoritmos: `${serverConfig.apiPrefix}/algoritmos`,
-        datos:      `${serverConfig.apiPrefix}/datos`,
-        docs:       `${serverConfig.apiPrefix}/docs`,
-        sort:       `${serverConfig.apiPrefix}/sort/execute`,
+        carrera:          `${serverConfig.apiPrefix}/algoritmos/carrera`,
+        datos:            `${serverConfig.apiPrefix}/datos`,
+        topVolumenOrd:    `${serverConfig.apiPrefix}/datos/top-volumen/ordenado`,
+        sortExecute:      `${serverConfig.apiPrefix}/sort/execute`,
+        docs:             `${serverConfig.apiPrefix}/docs/:algorithm`,
       },
     })
   })

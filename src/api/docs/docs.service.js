@@ -1,7 +1,6 @@
 import { readFile } from 'fs/promises'
 import { resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { algorithmRegistry } from '../../algorithms/index.js'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname  = dirname(__filename)
@@ -17,19 +16,8 @@ const __dirname  = dirname(__filename)
 export class DocsService {
 
   constructor(registry) {
-    this._registry    = registry
+    this._registry      = registry
     this._algorithmsDir = resolve(__dirname, '../../algorithms')
-  }
-
-  /**
-   * Lista los algoritmos que tienen documentación disponible.
-   * @returns {Array<{ slug: string, nombre: string }>}
-   */
-  listarDocumentados() {
-    return [...this._registry.entries()].map(([slug, sorter]) => ({
-      slug,
-      nombre: sorter.name,
-    }))
   }
 
   /**

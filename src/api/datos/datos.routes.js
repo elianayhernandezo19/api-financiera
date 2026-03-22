@@ -10,9 +10,6 @@ const controller = new DatosController(algorithmRegistry)
 // Top 15 días con mayor volumen — ordenados ASC por fecha con PigeonholeSort
 router.get('/datos/top-volumen/ordenado', (req, res, next) => controller.topVolumenOrdenado(req, res, next))
 
-// Top 15 días con mayor volumen (DEBE ir antes de rutas genéricas)
-router.get('/datos/top-volumen', (req, res, next) => controller.topVolumen(req, res, next))
-
 // Registros crudos paginados
 router.get('/datos', (req, res, next) => controller.listar(req, res, next))
 

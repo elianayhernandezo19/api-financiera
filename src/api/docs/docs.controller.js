@@ -13,24 +13,6 @@ export class DocsController {
   }
 
   /**
-   * GET /docs
-   * Lista los algoritmos que tienen documentación disponible.
-   */
-  async listar(req, res, next) {
-    try {
-      const data = this._service.listarDocumentados()
-
-      res.json({
-        success: true,
-        data,
-        meta: { total: data.length },
-      })
-    } catch (err) {
-      next(err)
-    }
-  }
-
-  /**
    * GET /docs/:algorithm
    * Devuelve el contenido Markdown del README.md del algoritmo solicitado.
    */

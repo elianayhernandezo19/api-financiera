@@ -7,9 +7,6 @@ const controller = new DocsController(algorithmRegistry)
 
 // ── Endpoints del módulo de documentación ──────────────────────────────────
 
-// Listar algoritmos documentados
-router.get('/docs', (req, res, next) => controller.listar(req, res, next))
-
 // Obtener documentación Markdown de un algoritmo específico
 router.get('/docs/:algorithm', (req, res, next) => controller.obtener(req, res, next))
 

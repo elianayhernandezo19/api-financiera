@@ -32,14 +32,6 @@ export class DatosService {
   }
 
   /**
-   * Los 15 días con mayor volumen de negociación.
-   * @returns {Promise<Array>}
-   */
-  async topVolumen() {
-    return this._repo.findTopVolumen()
-  }
-
-  /**
    * Los 15 días con mayor volumen, ordenados de forma ascendente por fecha
    * usando el algoritmo más rápido según el benchmark: PigeonholeSort.
    *
