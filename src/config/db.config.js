@@ -16,3 +16,6 @@ export const pool = new Pool({
 pool.on('error', (err) => {
   console.error('[DB] Error inesperado en el pool de conexiones:', err.message)
 })
+
+// Alias semántico: los módulos pueden importar `db` en lugar de `pool`
+export const db = pool
