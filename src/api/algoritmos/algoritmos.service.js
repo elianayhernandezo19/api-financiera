@@ -8,6 +8,7 @@ const __filename     = fileURLToPath(import.meta.url)
 const __dirname      = path.dirname(__filename)
 const WORKER_PATH    = path.resolve(__dirname, '../../algorithms/sort-worker.js')
 const ALGORITHMS_DIR = path.resolve(__dirname, '../../algorithms')
+const TIMEOUT_MS     = 60_000 // 60 s — si un algoritmo tarda más, se mata el hilo
 
 /**
  * Servicio de lógica de negocio para algoritmos de ordenamiento.
@@ -98,20 +99,56 @@ export class AlgoritmosService {
 
     const results = []
 
+    // Ejecutar cada algoritmo en un Worker Thread con timeout
+    // para no bloquear el hilo principal y poder matar los lentos
     for (const [slug, sorter] of this._registry) {
-      const result = sorter.execute(rawData)
+      const algorithmPath = path.resolve(ALGORITHMS_DIR, slug, `${sorter.name}.js`)
+
+      const result = await new Promise((resolve) => {
+        const worker = new Worker(WORKER_PATH, {
+          workerData: { algorithmPath, className: sorter.name, data: rawData },
+        })
+
+        let settled = false
+        const timer = setTimeout(() => {
+          if (settled) return
+          settled = true
+          worker.terminate()
+          console.log(`  ⏰ ${sorter.name.padEnd(22)} TIMEOUT (>${TIMEOUT_MS / 1000}s)`)
+          resolve({
+            algorithm:       sorter.name,
+            executionTimeMs: TIMEOUT_MS,
+            error:           `TIMEOUT (>${TIMEOUT_MS / 1000}s)`,
+          })
+        }, TIMEOUT_MS)
+
+        worker.on('message', (msg) => {
+          if (settled) return
+          settled = true
+          clearTimeout(timer)
+          resolve(msg)
+        })
+
+        worker.on('error', (err) => {
+          if (settled) return
+          settled = true
+          clearTimeout(timer)
+          resolve({ algorithm: sorter.name, executionTimeMs: null, error: err.message })
+        })
+      })
 
       results.push({
         slug,
         nombre:          result.algorithm,
         executionTimeMs: result.executionTimeMs,
-        size:            result.size,
-        complexity:      result.complexity,
+        size:            rawData.length,
+        complexity:      sorter.complexity,
+        error:           result.error || null,
       })
     }
 
     // Ordenar de más rápido a más lento para el diagrama de barras
-    results.sort((a, b) => a.executionTimeMs - b.executionTimeMs)
+    results.sort((a, b) => (a.executionTimeMs ?? Infinity) - (b.executionTimeMs ?? Infinity))
 
     return {
       results,
@@ -178,7 +215,27 @@ export class AlgoritmosService {
           workerData: { algorithmPath, className: sorter.name, data: rawData },
         })
 
+        // ── Timeout: matar el hilo si tarda más de TIMEOUT_MS ──────────────
+        let settled = false
+        const timer = setTimeout(() => {
+          if (settled) return
+          settled = true
+          worker.terminate()
+          finishOrder++
+          const pos = finishOrder
+          console.log(`  ⏰ ${String(pos).padStart(2)}.  ${sorter.name.padEnd(22)}    TIMEOUT (>${TIMEOUT_MS / 1000}s)`)
+          resolve({
+            algorithm:       sorter.name,
+            executionTimeMs: TIMEOUT_MS,
+            error:           `TIMEOUT (>${TIMEOUT_MS / 1000}s)`,
+            position:        pos,
+          })
+        }, TIMEOUT_MS)
+
         worker.on('message', (result) => {
+          if (settled) return
+          settled = true
+          clearTimeout(timer)
           finishOrder++
           const pos   = finishOrder
           const medal = pos === 1 ? '🥇' : pos === 2 ? '🥈' : pos === 3 ? '🥉' : '  '
@@ -190,6 +247,9 @@ export class AlgoritmosService {
         })
 
         worker.on('error', (err) => {
+          if (settled) return
+          settled = true
+          clearTimeout(timer)
           finishOrder++
           const pos = finishOrder
           console.log(`  ❌ ${String(pos).padStart(2)}.  ${sorter.name.padEnd(22)}        ERROR: ${err.message}`)
