@@ -17,9 +17,10 @@
   - [Ejecutar algoritmo (POST)](#2-post-apiv1algoritmosejecutar)
   - [Ejecutar algoritmo (GET por slug)](#3-get-apiv1algoritmosslug)
   - [Benchmark comparativo](#4-get-apiv1algoritmosbenchmark)
+  - [Carrera de algoritmos](#5-post-apiv1algoritmoscarrera)
 - [Módulo: Datos](#módulo-datos)
-  - [Datos crudos paginados](#5-get-apiv1datos)
-  - [Top 15 por volumen](#6-get-apiv1datostop-volumen)
+  - [Datos crudos paginados](#6-get-apiv1datos)
+  - [Top 15 por volumen](#7-get-apiv1datostop-volumen)
 - [Formatos de respuesta](#formatos-de-respuesta)
 - [Códigos de error](#códigos-de-error)
 - [Algoritmos disponibles](#algoritmos-disponibles)
@@ -303,9 +304,84 @@ Sin parámetros.
 
 ---
 
+### 5. `POST /api/v1/algoritmos/carrera`
+
+Endpoint optimizado para el frontend de **visualización tipo "Carrera de Algoritmos"**.
+
+**Diseño clave:**
+- Va a la BD **una sola vez** y trae los datos crudos del activo (sin `ORDER BY`)
+- Cada algoritmo recibe una **copia independiente** del mismo arreglo desordenado
+  → la carrera es justa: todos parten del mismo estado
+- **NO devuelve los datos ordenados** → respuesta ligera, ideal para graficar en tiempo real
+- Los resultados vienen ordenados del más rápido al más lento (podio)
+
+**Request**
+
+```
+POST /api/v1/algoritmos/carrera
+Content-Type: application/json
+```
+
+**Body**
+
+| Campo | Tipo | Requerido | Descripción |
+|---|---|---|---|
+| `symbol` | `string` | No | Símbolo del activo (ej: `"ECOPETROL"`). Si se omite, usa todo el dataset. |
+
+```json
+{ "symbol": "ECOPETROL" }
+```
+
+**Response `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": {
+    "asset":    "ECOPETROL",
+    "dataSize": 1264,
+    "raceResults": [
+      { "algorithm": "PigeonholeSort",      "executionTimeMs": 0.7432,   "error": null },
+      { "algorithm": "BucketSort",           "executionTimeMs": 1.7011,   "error": null },
+      { "algorithm": "RadixSort",            "executionTimeMs": 2.0052,   "error": null },
+      { "algorithm": "QuickSort",            "executionTimeMs": 3.9387,   "error": null },
+      { "algorithm": "BinaryInsertionSort",  "executionTimeMs": 4.2903,   "error": null },
+      { "algorithm": "TimSort",              "executionTimeMs": 5.2728,   "error": null },
+      { "algorithm": "HeapSort",             "executionTimeMs": 5.5595,   "error": null },
+      { "algorithm": "CombSort",             "executionTimeMs": 6.7824,   "error": null },
+      { "algorithm": "TreeSort",             "executionTimeMs": 9.6576,   "error": null },
+      { "algorithm": "BitonicSort",          "executionTimeMs": 20.8968,  "error": null },
+      { "algorithm": "GnomeSort",            "executionTimeMs": 182.7366, "error": null },
+      { "algorithm": "SelectionSort",        "executionTimeMs": 211.5758, "error": null }
+    ]
+  },
+  "meta": {
+    "n":         1264,
+    "timestamp": "2026-03-22T05:16:30.682Z"
+  }
+}
+```
+
+> Los resultados vienen ordenados `executionTimeMs ASC` (podio: 1.º más rápido).
+
+**Diferencia con `GET /benchmark`**
+
+| Aspecto | `/benchmark` | `/carrera` |
+|---|---|---|
+| Filtra por símbolo | No | Sí (opcional) |
+| Devuelve datos ordenados | No | No |
+| Devuelve complejidad Big-O | Sí | No |
+| Tamaño de respuesta | Pequeño | Pequeño |
+| Propósito | Informe / Tabla 1 | Frontend en tiempo real |
+
+**Resiliencia:** si un algoritmo falla internamente, los demás continúan y ese resultado
+aparece con `executionTimeMs: null` y el mensaje de error en el campo `error`.
+
+---
+
 ## Módulo: Datos
 
-### 5. `GET /api/v1/datos`
+### 6. `GET /api/v1/datos`
 
 Devuelve registros crudos de `stock_data` **paginados** (sin ordenamiento aplicado).
 
@@ -351,7 +427,7 @@ GET /api/v1/datos?limit=200&offset=500
 
 ---
 
-### 6. `GET /api/v1/datos/top-volumen`
+### 7. `GET /api/v1/datos/top-volumen`
 
 Devuelve los **15 días con mayor volumen de negociación** de todos los activos.
 
@@ -447,6 +523,22 @@ Sin parámetros.
 ---
 
 ## Ejemplos con curl
+
+### Carrera de los 12 algoritmos sobre ECOPETROL
+
+```bash
+curl -X POST http://localhost:3000/api/v1/algoritmos/carrera \
+  -H "Content-Type: application/json" \
+  -d '{"symbol": "ECOPETROL"}'
+```
+
+### Carrera sobre todo el dataset (sin filtro)
+
+```bash
+curl -X POST http://localhost:3000/api/v1/algoritmos/carrera \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
 
 ### Listar los 12 algoritmos
 

@@ -3,9 +3,16 @@ import { Sorter } from './Sorter.js'
 /**
  * PigeonholeSort adaptado para datos financieros.
  *
- * Convierte cada registro a una clave numérica compuesta (fecha + close)
- * para poder usar "casilleros" (pigeonholes). El rango se determina
- * según la clave mínima y máxima del dataset.
+ * Limitación académica conocida: PigeonholeSort es eficiente solo cuando el
+ * rango de claves es pequeño (O(n + rango)). Con datos OHLCV de múltiples
+ * activos (closes en COP y USD), usar fecha+close como clave genera rangos
+ * del orden de 10^11 — inmanejable en memoria.
+ *
+ * Solución: se usa únicamente el día desde epoch como clave (rango ≈ 1825
+ * para 5 años de datos). Los registros del mismo día quedan en el mismo
+ * casillero y se mantiene su orden relativo (estable). El criterio de
+ * desempate por close dentro del mismo día no se aplica en esta
+ * implementación de pigeonhole.
  */
 export class PigeonholeSort extends Sorter {
   get complexity() {
@@ -13,13 +20,12 @@ export class PigeonholeSort extends Sorter {
   }
 
   /**
-   * Genera una clave numérica a partir de la fecha y el close.
-   * Fecha como días desde epoch + fracción del close para desempate.
+   * Clave numérica: días desde epoch (entero).
+   * Rango para 5 años ≈ 1825 casilleros — manejable en memoria.
    */
   _key(record) {
     const d = new Date(record.date)
-    const days = Math.floor(d.getTime() / 86400000)
-    return days * 1e8 + (record.close ?? 0)
+    return Math.floor(d.getTime() / 86400000)
   }
 
   _sort(arr) {
@@ -56,3 +62,4 @@ export class PigeonholeSort extends Sorter {
     }
   }
 }
+

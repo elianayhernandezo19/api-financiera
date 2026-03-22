@@ -113,4 +113,66 @@ export class AlgoritmosService {
       },
     }
   }
+
+  /**
+   * Carrera de los 12 algoritmos — optimizado para el frontend de visualización.
+   *
+   * Diferencias clave con benchmark():
+   *   • El symbol es requerido → dataset más pequeño, respuesta más rápida.
+   *   • NO devuelve los arrays de datos ordenados → respuesta ligera (solo tiempos).
+   *   • Cada algoritmo recibe una copia independiente del array crudo:
+   *     Sorter.execute() hace [...data] internamente, por lo que todos compiten
+   *     contra exactamente el mismo snapshot desordenado original.
+   *
+   * @param {string} [symbol] — símbolo del activo (ej: 'ECOPETROL'). Si se omite, usa todo el dataset.
+   * @returns {Promise<{ asset: string, dataSize: number, raceResults: Array }>}
+   */
+  async ejecutarCarrera(symbol) {
+    // Una sola consulta a la BD para todos los algoritmos
+    const rawData = await this._repo.findAll(symbol)
+
+    if (rawData.length === 0) {
+      const err = new Error(
+        symbol
+          ? `No se encontraron registros para el símbolo '${symbol}'`
+          : 'No se encontraron registros en stock_data'
+      )
+      err.statusCode = 404
+      throw err
+    }
+
+    const raceResults = []
+
+    for (const [, sorter] of this._registry) {
+      // execute() clona con [...data] antes de ordenar → rawData nunca se muta
+      // → la carrera es justa: todos ordenan el mismo arreglo desordenado original
+      try {
+        const start = performance.now()
+        sorter._sort([...rawData])
+        const end   = performance.now()
+
+        raceResults.push({
+          algorithm:       sorter.name,
+          executionTimeMs: parseFloat((end - start).toFixed(4)),
+          error:           null,
+        })
+      } catch (algorithmErr) {
+        // El fallo de un algoritmo no detiene la carrera
+        raceResults.push({
+          algorithm:       sorter.name,
+          executionTimeMs: null,
+          error:           algorithmErr.message,
+        })
+      }
+    }
+
+    // Clasificación: del más rápido al más lento
+    raceResults.sort((a, b) => a.executionTimeMs - b.executionTimeMs)
+
+    return {
+      asset:       symbol ? symbol.toUpperCase() : 'ALL',
+      dataSize:    rawData.length,
+      raceResults,
+    }
+  }
 }
