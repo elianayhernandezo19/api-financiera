@@ -1,0 +1,61 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# .dockerignore — API Financiera
+#
+# Excluye archivos del contexto de build enviado al daemon de Docker.
+# Regla de oro: incluir solo lo estrictamente necesario para ejecutar la app.
+# Esto reduce el tamaño del contexto, acelera el build y mejora la seguridad.
+# ══════════════════════════════════════════════════════════════════════════════
+
+# ── Control de versiones ───────────────────────────────────────────────────────
+.git
+.gitignore
+.gitattributes
+
+# ── SECRETOS — nunca deben entrar en la imagen ────────────────────────────────
+.env
+.env.local
+.env.*.local
+# Mantener .env.example: es solo documentación, sin credenciales reales
+# (si prefieres excluirlo también, descomenta la siguiente línea)
+# .env.example
+
+# ── Dependencias locales ───────────────────────────────────────────────────────
+# Se reinstalan dentro del contenedor con "npm ci --omit=dev"
+node_modules
+
+# ── Archivos de editor y sistema operativo ────────────────────────────────────
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Logs ──────────────────────────────────────────────────────────────────────
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ── Testing y cobertura ───────────────────────────────────────────────────────
+coverage/
+.nyc_output/
+__tests__/
+*.test.js
+*.spec.js
+
+# ── CI/CD y configuración de GitHub ───────────────────────────────────────────
+.github/
+
+# ── Docker (evitar referencias circulares en el contexto) ─────────────────────
+Dockerfile
+Dockerfile.*
+.dockerignore
+docker-compose*.yml
+
+# ── Documentación (no necesaria en tiempo de ejecución) ───────────────────────
+docs/
+README.md
+**/*.md

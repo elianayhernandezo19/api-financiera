@@ -1,0 +1,92 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# docker-compose.yml — API Financiera
+# Análisis de Algoritmos · Universidad del Quindío
+#
+# Orquesta dos servicios:
+#   · api      → Express.js (construido desde el Dockerfile local)
+#   · postgres → PostgreSQL 16 Alpine (base de datos)
+#
+# Uso:
+#   Crear un archivo .env en la raíz con los valores de .env.example
+#   y luego ejecutar:
+#
+#     docker compose up --build        # primera vez
+#     docker compose up -d             # en segundo plano
+#     docker compose down              # detener y eliminar contenedores
+#     docker compose down -v           # también elimina el volumen de datos
+# ══════════════════════════════════════════════════════════════════════════════
+
+services:
+
+  # ── Base de datos PostgreSQL ─────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: api-financiera-db
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_USER:     ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB:       ${DB_NAME}
+
+    volumes:
+      # Volumen nombrado: los datos persisten entre reinicios del contenedor
+      - postgres-data:/var/lib/postgresql/data
+
+    # Puerto NO expuesto al host en producción — solo accesible dentro de la red interna.
+    # Descomenta la siguiente línea si necesitas acceder desde un cliente SQL externo (desarrollo):
+    # ports:
+    #   - "5432:5432"
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+    networks:
+      - api-net
+
+  # ── API Express.js ────────────────────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    container_name: api-financiera
+    restart: unless-stopped
+
+    ports:
+      - "${PORT:-3000}:3000"
+
+    environment:
+      NODE_ENV:    production
+      PORT:        3000
+      API_PREFIX:  ${API_PREFIX:-/api/v1}
+      # La API se conecta al servicio "postgres" por nombre DNS interno
+      DB_HOST:     postgres
+      DB_PORT:     5432
+      DB_USER:     ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME:     ${DB_NAME}
+
+    # Esperar a que PostgreSQL esté listo antes de arrancar la API
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    networks:
+      - api-net
+
+# ── Volúmenes nombrados ────────────────────────────────────────────────────────
+volumes:
+  postgres-data:
+    driver: local
+
+# ── Redes internas ────────────────────────────────────────────────────────────
+# Red bridge aislada: los servicios solo son accesibles entre sí,
+# no desde el host salvo por los "ports" explícitamente publicados.
+networks:
+  api-net:
+    driver: bridge
