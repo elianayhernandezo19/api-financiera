@@ -16,6 +16,7 @@
 #     docker compose down -v           # también elimina el volumen de datos
 # ══════════════════════════════════════════════════════════════════════════════
 
+# docker-compose removed - use Render or local Postgres and set DATABASE_URL
 services:
 
   # ── Base de datos PostgreSQL ─────────────────────────────────────────────────

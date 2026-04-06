@@ -1,5 +1,6 @@
 import express         from 'express'
 import { serverConfig } from './config/server.config.js'
+import { pool }         from './config/db.config.js'
 import {
   errorHandler,
   notFoundHandler,
@@ -39,6 +40,22 @@ export const createApp = () => {
   })
 
   // ── Ruta raíz ────────────────────────────────────────────────────────────
+  // ── Health check ─────────────────────────────────────────────────────────
+  // Usado por Render u orquestadores para verificar que la app y la BD responden.
+  app.get('/healthz', async (req, res) => {
+    // Si la verificación está explícitamente saltada, considerar healthy para despliegues iniciales
+    if (process.env.SKIP_DB_CHECK === 'true') {
+      return res.status(200).json({ status: 'ok', db: 'skipped' })
+    }
+
+    try {
+      await pool.query('SELECT 1')
+      return res.status(200).json({ status: 'ok', db: 'ok' })
+    } catch (err) {
+      return res.status(503).json({ status: 'unhealthy', error: err.message })
+    }
+  })
+
   app.get('/', (req, res) => {
     res.json({
       success: true,

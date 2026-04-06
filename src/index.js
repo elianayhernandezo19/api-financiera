@@ -11,8 +11,13 @@ import { pool }         from './config/db.config.js'
 const startServer = async () => {
   try {
     // Verificar conexión a la base de datos antes de abrir el puerto
-    await pool.query('SELECT NOW()')
-    console.log('✓ Conexión a base de datos establecida')
+    // Permitir saltar la verificación en despliegues temporales/CI mediante SKIP_DB_CHECK=true
+    if (process.env.SKIP_DB_CHECK === 'true') {
+      console.log('⚠️ SKIP_DB_CHECK=true → se omite la verificación de conexión a la BD')
+    } else {
+      await pool.query('SELECT NOW()')
+      console.log('✓ Conexión a base de datos establecida')
+    }
 
     const app = createApp()
 

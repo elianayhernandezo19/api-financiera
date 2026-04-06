@@ -1,3 +1,6 @@
+# NOTE: Docker artifacts are deprecated in this repo. This `.dockerignore`
+# file is preserved for reference only; if you plan to reintroduce Docker,
+# adapt these rules to the new Dockerfile/workflow.
 # ══════════════════════════════════════════════════════════════════════════════
 # .dockerignore — API Financiera
 #

@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: api-financiera
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    # autoDeploy: true          # Uncomment if you want Render to auto-deploy on git pushes
+    # envVars:                 # Do NOT store secrets here; set them in Render dashboard
+    #   - key: API_PREFIX
+    #     value: "/api/v1"
+
+# Notes:
+# - This file is an example to let Render create the service from repo configuration.
+# - Do NOT commit secrets (DATABASE_URL) to the repo. Add them in Render dashboard or use Attach.

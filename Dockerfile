@@ -41,28 +41,7 @@ LABEL org.opencontainers.image.title="API Financiera — Análisis de Algoritmos
 
 # Variables de entorno de producción.
 # NUNCA incluir contraseñas aquí — se inyectan en docker-compose.yml o en el orquestador.
-ENV NODE_ENV=production \
-    PORT=3000 \
-    API_PREFIX=/api/v1
+// Dockerfile removed — this project deploys on Render. Docker artifacts were
+// deprecated and neutralized. If you still need container images, recreate
+// a Dockerfile tailored to your runtime and deployment platform.
 
-WORKDIR /app
-
-# Copiar con --chown directamente en COPY: evita el costoso "RUN chown -R",
-# que duplicaba todas las capas anteriores solo para cambiar permisos.
-# La imagen node:alpine ya incluye el usuario "node" (uid 1000).
-COPY --from=deps --chown=node:node /app/node_modules ./node_modules
-COPY --chown=node:node src/ ./src/
-COPY --chown=node:node package.json ./
-
-USER node
-
-# Documentar el puerto que expone el contenedor (no publica, solo informa)
-EXPOSE 3000
-
-# Health check: consulta el endpoint de listado de algoritmos.
-# --start-period da tiempo a que la app conecte con PostgreSQL al arrancar.
-HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
-  CMD wget -qO- http://localhost:3000/api/v1/algoritmos > /dev/null || exit 1
-
-# Comando de arranque — usa el script "start" de producción
-CMD ["node", "src/index.js"]
