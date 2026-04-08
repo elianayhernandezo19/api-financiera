@@ -2,6 +2,17 @@ services:
   - type: web
     name: api-financiera
     env: node
+    repo: https://github.com/elianayhernandezo19/api-financiera
+    branch: render-migration
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: SKIP_DB_CHECK
+        value: "true"
+services:
+  - type: web
+    name: api-financiera
+    env: node
     plan: free
     buildCommand: npm install
     startCommand: npm start
